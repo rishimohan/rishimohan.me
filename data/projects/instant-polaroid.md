@@ -6,7 +6,7 @@ tech: ["Orshot", "Next.js", "TailwindCSS"]
 web: https://instantpolaroid.com
 icon: /images/work/show/ip.png
 active: true
-tagline: Turns your photos into beautiful polaroid prints
+tagline: Turns photos into beautiful polaroids
 status: Active
 ---
 
