@@ -1,4 +1,5 @@
 import clsx from "clsx";
+import Head from "next/head";
 import Link from "next/link";
 import {
   ArrowSquareOut,
@@ -250,9 +251,45 @@ const APPEARANCES = [
   },
 ];
 
+/** schema.org data, so search engines know who and where this site is about. */
+const PERSON = {
+  "@context": "https://schema.org",
+  "@type": "Person",
+  name: "Rishi Mohan",
+  url: "https://rishimohan.me",
+  jobTitle: "Founder",
+  description:
+    "Indie hacker and solo founder based in Berlin, building Orshot and Pika.",
+  homeLocation: {
+    "@type": "Place",
+    address: {
+      "@type": "PostalAddress",
+      addressLocality: "Berlin",
+      addressCountry: "DE",
+    },
+  },
+  worksFor: {
+    "@type": "Organization",
+    name: "DaSkrad",
+    url: "https://daskrad.com",
+  },
+  sameAs: [
+    "https://x.com/thelifeofrishi",
+    "https://instagram.com/thelifeofrishi",
+    "https://github.com/rishimohan",
+    "https://www.linkedin.com/in/thelifeofrishi",
+  ],
+};
+
 export default function Home({ allPosts, allProjects, post }) {
   return (
     <div className="grid md:grid-cols-1 mt-0 md:mt-4">
+      <Head>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(PERSON) }}
+        />
+      </Head>
       <ContentWrapper
         width="620px"
         className="divide-y divide-gray-200 dark:divide-gray-800 space-y-6"

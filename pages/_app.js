@@ -28,14 +28,14 @@ function MyApp({ Component, pageProps }) {
     <ThemeProvider defaultTheme="system" attribute="class" enableSystem={true}>
       <>
         <DefaultSeo
-          title="Hi, I'm Rishi Mohan!"
-          description="I'm a designer and front-end engineer by profession. I build SaaS apps, like to travel, take photos and binge try Cafes and Restaurants."
+          title="Rishi Mohan – Indie hacker & solo founder in Berlin"
+          description="Solo founder based in Berlin, building Orshot and Pika. I write about indie hacking, design and travel."
           canonical={canonicalUrl}
           openGraph={{
-            site_name: "Hi, I'm Rishi Mohan!",
-            title: "Hi, I'm Rishi Mohan!",
+            site_name: "Rishi Mohan",
+            title: "Rishi Mohan – Indie hacker & solo founder in Berlin",
             description:
-              "I'm a designer and front-end engineer by profession. I build SaaS apps, like to travel, take photos and binge try Cafes and Restaurants.",
+              "Solo founder based in Berlin, building Orshot and Pika. I write about indie hacking, design and travel.",
             images: [
               {
                 url: ogImage({ title: "Hi, I'm Rishi Mohan!" }),

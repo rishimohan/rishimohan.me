@@ -1,6 +1,5 @@
-# Hi, I'm Rishi Mohan!
-
-> I'm a designer and front-end engineer by profession. I build SaaS apps, like to travel, take photos and binge try Cafes and Restaurants.
+# Rishi Mohan – Indie hacker & solo founder in Berlin
+> Solo founder based in Berlin, building Orshot and Pika. I write about indie hacking, design and travel.
 
 ## Map
 
@@ -24,6 +23,8 @@ Pane
 
 - [Maazi - Rishi Mohan](https://rishimohan.me/projects/maazi): 
 Maazi is a personal diary app, which I wrote to practically learn React native, enough that I can create standard app and g
+- [Muzekit - Rishi Mohan](https://rishimohan.me/projects/muzekit): Muzekit is a white-label image and video editor you embed in your SaaS with one server call, plus an API that renders the same templates.
+- [Orshot - Rishi Mohan](https://rishimohan.me/projects/orshot): Orshot helps automate the generation of marketing assets like banners, ads and mockups, with API, SDKs and integrations.
 - [Pika - Rishi Mohan](https://rishimohan.me/projects/pika): 
 Created Pika to quickly generate shareable screenshots
 from boring screenshots. Previous workflow included
