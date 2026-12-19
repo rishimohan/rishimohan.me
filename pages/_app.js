@@ -29,13 +29,13 @@ function MyApp({ Component, pageProps }) {
       <>
         <DefaultSeo
           title="Rishi Mohan – Indie hacker & solo founder in Berlin"
-          description="Solo founder based in Berlin, building Orshot and Pika. I write about indie hacking, design and travel."
+          description="Solo founder based in Berlin, building Orshot, Muzekit and Pika. I write about indie hacking, design and travel."
           canonical={canonicalUrl}
           openGraph={{
             site_name: "Rishi Mohan",
             title: "Rishi Mohan – Indie hacker & solo founder in Berlin",
             description:
-              "Solo founder based in Berlin, building Orshot and Pika. I write about indie hacking, design and travel.",
+              "Solo founder based in Berlin, building Orshot, Muzekit and Pika. I write about indie hacking, design and travel.",
             images: [
               {
                 url: ogImage({ title: "Hi, I'm Rishi Mohan!" }),
