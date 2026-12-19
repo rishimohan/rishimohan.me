@@ -259,7 +259,7 @@ const PERSON = {
   url: "https://rishimohan.me",
   jobTitle: "Founder",
   description:
-    "Indie hacker and solo founder based in Berlin, building Orshot and Pika.",
+    "Indie hacker and solo founder based in Berlin, building Orshot, Muzekit and Pika.",
   homeLocation: {
     "@type": "Place",
     address: {
