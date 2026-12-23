@@ -4,6 +4,7 @@ title: "8 Year Old Perfume"
 date: 2026-12-21 13:00:00 +0530
 categories: personal
 excerpt: Turning 31 and life right now
+published: false
 ---
 
 I got an email from Day One today, a journaling app I used to use when I started
