@@ -4,8 +4,16 @@ import matter from "gray-matter";
 
 const postsDirectory = join(process.cwd(), "data/blog");
 
+// Posts are published by default, set `published: false` to keep one as a draft
+function isPublished(file) {
+  const { data } = matter(fs.readFileSync(join(postsDirectory, file), "utf8"));
+  return data.published !== false;
+}
+
 export function getPostSlugs() {
-  return fs.readdirSync(postsDirectory).filter((file) => file.endsWith(".md"));
+  return fs
+    .readdirSync(postsDirectory)
+    .filter((file) => file.endsWith(".md") && isPublished(file));
 }
 
 export function getPostBySlug(slug, fields = []) {

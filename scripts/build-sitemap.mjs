@@ -1,5 +1,6 @@
-import { writeFileSync } from "fs";
+import { readFileSync, writeFileSync } from "fs";
 import { globby } from "globby";
+import matter from "gray-matter";
 import prettier from "prettier";
 
 async function generate() {
@@ -16,6 +17,11 @@ async function generate() {
     <?xml version="1.0" encoding="UTF-8"?>
     <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
         ${pages
+          .filter(
+            (page) =>
+              !page.endsWith(".md") ||
+              matter(readFileSync(page, "utf8")).data.published !== false
+          )
           .map((page) => {
             const path = page
               .replace("pages", "")
