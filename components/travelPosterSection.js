@@ -1,11 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
-import TravelPoster, {
-  FONT_CSS,
-  FORMATS,
-  YEARS,
-} from "components/travelPoster";
+import TravelPoster, { FONT_CSS } from "components/travelPoster";
+import { FORMATS, YEARS } from "lib/posterGeometry";
 import AnchorHeading from "components/anchorHeading";
+import ShinyCard from "components/shinyCard";
 
 const toDataUrl = (blob) =>
   new Promise((resolve) => {
@@ -57,7 +55,7 @@ function Segmented({ options, value, onChange }) {
   );
 }
 
-export default function PosterSection() {
+export default function PosterSection({ layout }) {
   const [year, setYear] = useState(null);
   const [format, setFormat] = useState("portrait");
   const [busy, setBusy] = useState(null);
@@ -65,11 +63,28 @@ export default function PosterSection() {
   const svgRef = useRef(null);
   const [fontFaces, setFontFaces] = useState(null);
 
+  // The poster is heavy to draw, so wait until it's about to scroll into view
+  const slotRef = useRef(null);
+  const [near, setNear] = useState(false);
   useEffect(() => {
+    const seen = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        setNear(true);
+        seen.disconnect();
+      },
+      { rootMargin: "800px 0px" }
+    );
+    seen.observe(slotRef.current);
+    return () => seen.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!near) return;
     embeddedFontCss()
       .then(setFontFaces)
       .catch(() => {});
-  }, []);
+  }, [near]);
 
   // Rasterise the SVG at 2x so it stays crisp when posted
   const toPng = async () => {
@@ -163,14 +178,14 @@ export default function PosterSection() {
         <div className="flex gap-2">
           <button
             onClick={copy}
-            disabled={!!busy}
+            disabled={!!busy || !near}
             className="px-3 py-1 rounded-lg border border-gray-500/20 text-sm hover:bg-gray-500/10 disabled:opacity-50"
           >
             {copied ? "Copied!" : busy === "copy" ? "Copying…" : "Copy image"}
           </button>
           <button
             onClick={download}
-            disabled={!!busy}
+            disabled={!!busy || !near}
             className="px-3 py-1 rounded-lg bg-gray-900 text-white dark:bg-white dark:text-black text-sm disabled:opacity-50"
           >
             {busy === "download" ? "Saving…" : "Download PNG"}
@@ -178,8 +193,24 @@ export default function PosterSection() {
         </div>
       </div>
 
-      <div className="rounded-xl overflow-hidden shadow-xl ring-1 ring-black/10">
-        <TravelPoster ref={svgRef} year={year} format={format} />
+      <div ref={slotRef}>
+        {near ? (
+          <ShinyCard>
+            <TravelPoster
+              ref={svgRef}
+              year={year}
+              format={format}
+              layout={layout}
+            />
+          </ShinyCard>
+        ) : (
+          <div
+            className="w-full rounded-2xl bg-gray-500/10 animate-pulse motion-reduce:animate-none"
+            style={{
+              aspectRatio: `${FORMATS[format].w} / ${FORMATS[format].h}`,
+            }}
+          />
+        )}
       </div>
     </section>
   );

@@ -1,10 +1,10 @@
 {
   "stats": {
-    "flights": 123,
-    "distanceKm": 165675,
-    "airports": 46,
-    "countries": 18,
-    "airlines": 27,
+    "flights": 127,
+    "distanceKm": 185886,
+    "airports": 47,
+    "countries": 19,
+    "airlines": 28,
     "firstYear": 2017,
     "trains": 79
   },
@@ -184,6 +184,14 @@
       "country": "QA",
       "lat": 25.2731,
       "lng": 51.6081
+    },
+    "EWR": {
+      "iata": "EWR",
+      "name": "Newark Liberty International Airport",
+      "city": "Newark",
+      "country": "US",
+      "lat": 40.6925,
+      "lng": -74.1687
     },
     "FAO": {
       "iata": "FAO",
@@ -1361,6 +1369,38 @@
       "to": "GOI",
       "airline": "IndiGo",
       "distanceKm": 409,
+      "status": "flown"
+    },
+    {
+      "year": 2026,
+      "from": "GOI",
+      "to": "BLR",
+      "airline": "IndiGo",
+      "distanceKm": 483,
+      "status": "flown"
+    },
+    {
+      "year": 2026,
+      "from": "BLR",
+      "to": "AGR",
+      "airline": "IndiGo",
+      "distanceKm": 1553,
+      "status": "flown"
+    },
+    {
+      "year": 2026,
+      "from": "DEL",
+      "to": "EWR",
+      "airline": "United Airlines",
+      "distanceKm": 11765,
+      "status": "flown"
+    },
+    {
+      "year": 2026,
+      "from": "EWR",
+      "to": "BER",
+      "airline": "United Airlines",
+      "distanceKm": 6410,
       "status": "flown"
     }
   ],
