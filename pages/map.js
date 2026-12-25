@@ -2,6 +2,7 @@ import dynamic from "next/dynamic";
 import { NextSeo } from "next-seo";
 import AnchorHeading from "components/anchorHeading";
 import TravelSectionsSkeleton from "components/travelSectionsSkeleton";
+import posterLayouts from "lib/posterLayout";
 
 // The map and poster pull in world atlases and every journey, so keep them
 // out of the initial bundle and show a skeleton while they load
@@ -10,7 +11,13 @@ const TravelSections = dynamic(() => import("components/travelSections"), {
   loading: TravelSectionsSkeleton,
 });
 
-export default function Home() {
+// The poster's map dots and label positions take about a second to work out, so
+// do it once at build time instead of in every visitor's browser
+export async function getStaticProps() {
+  return { props: { posterLayout: posterLayouts() } };
+}
+
+export default function Home({ posterLayout }) {
   return (
     <>
       <NextSeo
@@ -30,11 +37,20 @@ export default function Home() {
       />
 
       <div className="flex items-start justify-center w-full mb-10 overflow-hidden max-h-[60vh] md:max-h-[50vh]">
-        <iframe
-          src="https://www.google.com/maps/d/u/0/embed?mid=1_yNkyfqV1g9kKRz0el2r46viCfw7RBXj"
-          width="100%"
-          height="600"
-        ></iframe>
+        {/* The skeleton sits behind the map, which covers it once Google loads */}
+        <div className="relative w-full h-[600px] shrink-0">
+          <div
+            aria-hidden
+            className="absolute inset-0 bg-gray-500/10 animate-pulse motion-reduce:animate-none [animation-iteration-count:6]"
+          />
+          <iframe
+            title="Map of places I've been"
+            src="https://www.google.com/maps/d/u/0/embed?mid=1_yNkyfqV1g9kKRz0el2r46viCfw7RBXj"
+            width="100%"
+            height="600"
+            className="relative"
+          ></iframe>
+        </div>
       </div>
 
       <article className="w-full px-5 pb-10 overflow-y-auto max-w-[620px] mx-auto">
@@ -70,7 +86,7 @@ export default function Home() {
         </div>
       </article>
 
-      <TravelSections />
+      <TravelSections posterLayout={posterLayout} />
     </>
   );
 }

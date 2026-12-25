@@ -1,8 +1,15 @@
 import { forwardRef, useMemo } from "react";
-import { geoNaturalEarth1, geoContains } from "d3-geo";
-import { feature } from "topojson-client";
-import landTopo from "world-atlas/land-110m.json";
-import data from "data/flights.json";
+import {
+  DOT_STEP,
+  FORMATS,
+  YEARS,
+  dotRadius,
+  journeys,
+  journeysIn,
+  place,
+  posterGeometry,
+} from "lib/posterGeometry";
+import Flag, { countryName } from "components/flag";
 
 // System font stack so the exported PNG looks the same as the preview
 export const FONT_CSS =
@@ -12,150 +19,100 @@ const FONT =
 
 const COLORS = {
   bg: "#07080b",
-  land: "#30343f",
+  land: "#3d4250",
   text: "#f5f5f7",
   muted: "#8a8d96",
-  faint: "#3a3d46",
+  label: "#c4c7d0",
+  faint: "#444856",
   flightA: "#ff8a3d",
   flightB: "#ff4f8b",
   train: "#38d6ff",
 };
 
-export const FORMATS = {
-  portrait: {
-    label: "Portrait · 1080×1350",
-    short: "Portrait",
-    w: 1080,
-    h: 1350,
-    map: [0, 230, 1080, 930],
+// Soft coloured light behind the map
+const GLOWS = [
+  {
+    id: "tp-glow-a",
+    color: "#ff7a3d",
+    x: "95%",
+    y: "0%",
+    r: "60%",
+    opacity: 0.34,
   },
-  landscape: {
-    label: "Landscape · 1200×630",
-    short: "Landscape",
-    w: 1200,
-    h: 630,
-    map: [430, 30, 1200, 600],
+  {
+    id: "tp-glow-b",
+    color: "#7a5cff",
+    x: "0%",
+    y: "35%",
+    r: "60%",
+    opacity: 0.26,
   },
-};
-
-const land = feature(landTopo, landTopo.objects.land);
-
-const journeys = [
-  ...data.flights.map((f) => ({ ...f, mode: "flight" })),
-  ...(data.trains || []).map((t) => ({
-    ...t,
-    mode: "train",
-    airline: t.operator,
-  })),
+  {
+    id: "tp-glow-c",
+    color: "#ff4f8b",
+    x: "100%",
+    y: "100%",
+    r: "55%",
+    opacity: 0.24,
+  },
+  {
+    id: "tp-glow-d",
+    color: "#38d6ff",
+    x: "15%",
+    y: "105%",
+    r: "45%",
+    opacity: 0.16,
+  },
 ];
-export const YEARS = [...new Set(journeys.map((j) => j.year))].sort();
 
-const place = (j, code) =>
-  (j.mode === "flight" ? data.airports : data.stations)[code];
 const km = (n) => Math.round(n).toLocaleString("en-US");
 
+// Countries in the order I first reached them, with the year of that visit
+const firstVisit = {};
+[...journeys]
+  .sort((a, b) => a.year - b.year)
+  .forEach((j) =>
+    [j.from, j.to].forEach((c) => {
+      firstVisit[place(j, c).country] ??= j.year;
+    })
+  );
+
+const tally = (items) => {
+  const counts = {};
+  items.forEach((i) => (counts[i] = (counts[i] || 0) + 1));
+  return Object.entries(counts).sort((a, b) => b[1] - a[1]);
+};
+
+// Rough block time: cruising speed plus half an hour for climb and descent
+const flightHours = (j) => j.distanceKm / 830 + 0.5;
+
 function stats(list) {
-  const routes = {};
-  const cities = new Set();
-  const countries = new Set();
-  list.forEach((j) => {
-    const a = place(j, j.from);
-    const b = place(j, j.to);
-    cities.add(a.city).add(b.city);
-    countries.add(a.country).add(b.country);
-    const k = [a.city, b.city].sort().join(" ⇄ ");
-    routes[k] = (routes[k] || 0) + 1;
-  });
-  const topRoute = Object.entries(routes).sort((x, y) => y[1] - x[1])[0];
   const flights = list.filter((j) => j.mode === "flight");
-  const longest = flights.sort((a, b) => b.distanceKm - a.distanceKm)[0];
-  const byYear = {};
-  list.forEach((j) => (byYear[j.year] = (byYear[j.year] || 0) + 1));
-  const busiest = Object.entries(byYear).sort((a, b) => b[1] - a[1])[0];
+  const ends = (js) => js.flatMap((j) => [place(j, j.from), place(j, j.to)]);
+  const visited = new Set(ends(list).map((p) => p.country));
+  const longest = [...flights].sort((a, b) => b.distanceKm - a.distanceKm)[0];
   return {
     flights: flights.length,
     trains: list.length - flights.length,
     distance: list.reduce((s, j) => s + j.distanceKm, 0),
-    cities: cities.size,
-    countries: countries.size,
-    topRoute,
+    hours: Math.round(flights.reduce((s, j) => s + flightHours(j), 0)),
+    cities: new Set(ends(list).map((p) => p.city)).size,
+    countries: Object.keys(firstVisit).filter((c) => visited.has(c)),
+    topRoute: tally(
+      list.map((j) =>
+        [place(j, j.from).city, place(j, j.to).city].sort().join(" ⇄ ")
+      )
+    )[0],
+    airline: tally(flights.map((j) => j.airline).filter(Boolean))[0],
+    airport: tally(ends(flights).map((p) => p.city))[0],
+    busiest: tally(list.map((j) => j.year))[0],
     longest: longest && {
       label: `${place(longest, longest.from).city} → ${
         place(longest, longest.to).city
       }`,
       km: longest.distanceKm,
     },
-    busiest,
   };
-}
-
-function useMap(list, box) {
-  return useMemo(() => {
-    const [x0, y0, x1, y1] = box;
-    // Frame the whole travel history so every year shares the same map
-    const projection = geoNaturalEarth1().fitExtent(
-      [
-        [x0 + 40, y0 + 70],
-        [x1 - 40, y1 - 50],
-      ],
-      {
-        type: "MultiPoint",
-        coordinates: journeys.flatMap((j) =>
-          [j.from, j.to].map((c) => [place(j, c).lng, place(j, c).lat])
-        ),
-      }
-    );
-
-    const dots = [];
-    const step = 9;
-    for (let x = x0 + step / 2; x < x1; x += step) {
-      for (let y = y0 + step / 2; y < y1; y += step) {
-        const ll = projection.invert([x, y]);
-        if (ll && geoContains(land, ll)) dots.push([x, y]);
-      }
-    }
-
-    const xy = (j, c) => projection([place(j, c).lng, place(j, c).lat]);
-    const routes = {};
-    const visits = {};
-    list.forEach((j) => {
-      const k = `${j.mode}:${[j.from, j.to].sort().join("-")}`;
-      routes[k] = routes[k] || { j, count: 0 };
-      routes[k].count++;
-      [j.from, j.to].forEach((c) => {
-        const vk = `${j.mode}:${c}`;
-        visits[vk] = visits[vk] || {
-          p: xy(j, c),
-          mode: j.mode,
-          n: 0,
-          city: place(j, c).city,
-        };
-        visits[vk].n++;
-      });
-    });
-
-    const arcs = Object.entries(routes).map(([k, { j, count }]) => {
-      const [ax, ay] = xy(j, j.from);
-      const [bx, by] = xy(j, j.to);
-      const dx = bx - ax;
-      const dy = by - ay;
-      const len = Math.hypot(dx, dy) || 1;
-      const bend = Math.min(len * (j.mode === "flight" ? 0.25 : 0.08), 110);
-      const sign = ax < bx ? -1 : 1;
-      const cx = (ax + bx) / 2 + (sign * -dy * bend) / len;
-      const cy = (ay + by) / 2 + (sign * dx * bend) / len;
-      return {
-        key: k,
-        mode: j.mode,
-        count,
-        d: `M${ax},${ay} Q${cx},${cy} ${bx},${by}`,
-        from: [ax, ay],
-        to: [bx, by],
-      };
-    });
-
-    return { dots, arcs, visits: Object.values(visits) };
-  }, [list, box]);
 }
 
 function Stat({ x, y, value, unit, label, size = 64 }) {
@@ -165,7 +122,7 @@ function Stat({ x, y, value, unit, label, size = 64 }) {
       <text
         x={x}
         y={y}
-        fill={COLORS.text}
+        fill="url(#tp-metal)"
         fontSize={size}
         fontWeight={700}
         letterSpacing={-size * 0.035}
@@ -196,57 +153,81 @@ function Stat({ x, y, value, unit, label, size = 64 }) {
   );
 }
 
-function Fact({ x, y, label, value, width }) {
+function Fact({ x, y, label, value, flags, size = 26 }) {
+  const labelSize = size * 0.69;
+  const flagW = size * 1.15;
   return (
     <g>
       <text
         x={x}
         y={y}
         fill={COLORS.muted}
-        fontSize={18}
+        fontSize={labelSize}
         fontWeight={600}
-        letterSpacing={1.5}
+        letterSpacing={labelSize * 0.08}
       >
         {label.toUpperCase()}
       </text>
-      <text
-        x={x}
-        y={y + 34}
-        fill={COLORS.text}
-        fontSize={26}
-        fontWeight={600}
-        textLength={undefined}
-      >
-        {value.length > width ? value.slice(0, width - 1) + "…" : value}
-      </text>
+      {flags?.map((code, i) => (
+        <Flag
+          key={code}
+          code={code}
+          x={x + i * (flagW + size * 0.35)}
+          y={y + size * 0.52}
+          w={flagW}
+        />
+      ))}
+      {value && (
+        <text
+          x={x + (flags ? flags.length * (flagW + size * 0.35) + 2 : 0)}
+          y={y + size * 1.3}
+          fill={COLORS.text}
+          fontSize={size}
+          fontWeight={600}
+        >
+          {value}
+        </text>
+      )}
     </g>
   );
 }
 
+function FlagGrid({ codes, x, y, w, gap, max, alignRight }) {
+  // Even rows, so a last flag never sits alone
+  const perRow = Math.ceil(codes.length / Math.ceil(codes.length / max));
+  return codes.map((code, i) => {
+    const row = Math.floor(i / perRow);
+    const inRow = Math.min(perRow, codes.length - row * perRow);
+    const width = inRow * (w + gap) - gap;
+    return (
+      <Flag
+        key={code}
+        code={code}
+        x={(alignRight ? x - width : x) + (i % perRow) * (w + gap)}
+        y={y + row * ((w * 2) / 3 + gap)}
+        w={w}
+      />
+    );
+  });
+}
+
 const TravelPoster = forwardRef(function TravelPoster(
-  { year, format = "portrait" },
+  { year, format = "portrait", layout },
   ref
 ) {
   const f = FORMATS[format];
-  const list = useMemo(
-    () => (year ? journeys.filter((j) => j.year === year) : journeys),
-    [year]
+  const s = useMemo(() => stats(journeysIn(year)), [year]);
+  const { arcs, visits } = useMemo(
+    () => posterGeometry(year, format),
+    [year, format]
   );
-  const s = useMemo(() => stats([...list]), [list]);
-  const { dots, arcs, visits } = useMap(list, f.map);
   const title = year ? String(year) : "All time";
   const subtitle = year
     ? "My year in travel"
     : `My travels · ${YEARS[0]}–${YEARS[YEARS.length - 1]}`;
-  const topCities = [...visits]
-    .sort((a, b) => b.n - a.n)
-    .reduce((acc, v) => {
-      if (acc.length >= 5 || acc.some((o) => o.city === v.city)) return acc;
-      const clear = acc.every(
-        (o) => Math.abs(o.p[0] - v.p[0]) > 110 || Math.abs(o.p[1] - v.p[1]) > 30
-      );
-      return clear ? [...acc, v] : acc;
-    }, []);
+  // Worked out at build time, see lib/posterLayout.js
+  const { land, labels } = layout[format];
+  const cityLabels = labels[year ?? "all"];
 
   const portrait = format === "portrait";
   const pad = portrait ? 72 : 56;
@@ -254,14 +235,25 @@ const TravelPoster = forwardRef(function TravelPoster(
   const hero = {
     value: km(s.distance),
     unit: "km",
-    label: `${(s.distance / 40075).toFixed(1)}× around the Earth`,
+    label: `${(s.distance / 40075).toFixed(1)}× around the Earth · ≈${km(
+      s.hours
+    )} hours in the air`,
   };
   const row = [
     { value: s.flights, label: s.flights === 1 ? "flight" : "flights" },
     { value: s.trains, label: s.trains === 1 ? "train ride" : "train rides" },
-    { value: s.countries, label: s.countries === 1 ? "country" : "countries" },
+    {
+      value: s.countries.length,
+      label: s.countries.length === 1 ? "country" : "countries",
+    },
+    { value: s.cities, label: "cities" },
   ];
 
+  // The data starts in the first year, so nothing in it counts as new
+  const fresh =
+    year && year !== YEARS[0]
+      ? s.countries.filter((c) => firstVisit[c] === year)
+      : [];
   const facts = [
     s.topRoute && {
       label: "Top route",
@@ -271,12 +263,26 @@ const TravelPoster = forwardRef(function TravelPoster(
       label: "Longest flight",
       value: `${s.longest.label} · ${km(s.longest.km)} km`,
     },
+    s.airline && {
+      label: "Most flown airline",
+      value: `${s.airline[0]} · ${s.airline[1]} ${
+        s.airline[1] === 1 ? "flight" : "flights"
+      }`,
+    },
+    fresh.length && {
+      label: fresh.length === 1 ? "New country" : "New countries",
+      flags: fresh,
+      value: fresh.length <= 2 ? fresh.map(countryName).join(", ") : null,
+    },
     !year &&
       s.busiest && {
         label: "Busiest year",
         value: `${s.busiest[0]} · ${s.busiest[1]} journeys`,
       },
-    { label: "Cities", value: `${s.cities} visited` },
+    s.airport && {
+      label: "Busiest hub",
+      value: `${s.airport[0]} · ${s.airport[1]} times`,
+    },
   ].filter(Boolean);
 
   return (
@@ -294,15 +300,37 @@ const TravelPoster = forwardRef(function TravelPoster(
           <stop offset="0" stopColor={COLORS.flightA} />
           <stop offset="1" stopColor={COLORS.flightB} />
         </linearGradient>
-        <radialGradient
-          id="tp-vignette"
-          cx="50%"
-          cy={portrait ? "45%" : "50%"}
-          r="75%"
-        >
-          <stop offset="0" stopColor="#0d0f15" />
-          <stop offset="1" stopColor={COLORS.bg} />
-        </radialGradient>
+        <linearGradient id="tp-base" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#171826" />
+          <stop offset="0.45" stopColor={COLORS.bg} />
+          <stop offset="1" stopColor="#15101c" />
+        </linearGradient>
+        {GLOWS.map(({ id, color, x, y, r, opacity }) => (
+          <radialGradient key={id} id={id} cx={x} cy={y} r={r}>
+            <stop offset="0" stopColor={color} stopOpacity={opacity} />
+            <stop offset="0.5" stopColor={color} stopOpacity={opacity * 0.3} />
+            <stop offset="1" stopColor={color} stopOpacity="0" />
+          </radialGradient>
+        ))}
+        <linearGradient id="tp-sheen" x1="0" y1="0" x2="1" y2="0.8">
+          <stop offset="0.18" stopColor="#fff" stopOpacity="0" />
+          <stop offset="0.3" stopColor="#fff" stopOpacity="0.07" />
+          <stop offset="0.36" stopColor="#fff" stopOpacity="0.02" />
+          <stop offset="0.42" stopColor="#fff" stopOpacity="0.06" />
+          <stop offset="0.43" stopColor="#fff" stopOpacity="0" />
+        </linearGradient>
+        <linearGradient id="tp-edge" x1="0" x2="1">
+          <stop offset="0" stopColor="#fff" stopOpacity="0" />
+          <stop offset="0.3" stopColor="#fff" stopOpacity="0.7" />
+          <stop offset="0.7" stopColor={COLORS.flightA} stopOpacity="0.6" />
+          <stop offset="1" stopColor={COLORS.flightB} stopOpacity="0" />
+        </linearGradient>
+        <linearGradient id="tp-metal" x1="0" y1="0" x2="0.25" y2="1">
+          <stop offset="0.15" stopColor="#ffffff" />
+          <stop offset="0.48" stopColor="#d5d9e6" />
+          <stop offset="0.56" stopColor="#9aa0b4" />
+          <stop offset="0.85" stopColor="#f4f5fb" />
+        </linearGradient>
         <linearGradient
           id="tp-fade"
           x1="0"
@@ -348,12 +376,22 @@ const TravelPoster = forwardRef(function TravelPoster(
           ))}
       </defs>
 
-      <rect width={f.w} height={f.h} fill="url(#tp-vignette)" />
+      <rect width={f.w} height={f.h} fill="url(#tp-base)" />
+      {GLOWS.map(({ id }) => (
+        <rect key={id} width={f.w} height={f.h} fill={`url(#${id})`} />
+      ))}
+      <rect width={f.w} height={f.h} fill="url(#tp-sheen)" />
+      <rect width={f.w} height={2} fill="url(#tp-edge)" />
 
-      <g fill={COLORS.land} mask="url(#tp-land-mask)">
-        {dots.map(([x, y], i) => (
-          <circle key={i} cx={x} cy={y} r={1.8} />
-        ))}
+      <g mask="url(#tp-land-mask)">
+        <path
+          d={land}
+          fill="none"
+          stroke={COLORS.land}
+          strokeWidth={3.6}
+          strokeLinecap="round"
+          strokeDasharray={`0 ${DOT_STEP}`}
+        />
       </g>
 
       {/* Glow layer, then crisp strokes on top */}
@@ -393,9 +431,16 @@ const TravelPoster = forwardRef(function TravelPoster(
         ))}
       </g>
 
+      <g stroke={COLORS.muted} strokeWidth={1} opacity={0.7}>
+        {cityLabels
+          .filter((l) => l.leader)
+          .map(({ text, leader: [a, b] }) => (
+            <line key={text} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} />
+          ))}
+      </g>
       <g>
         {visits.map((v) => {
-          const r = Math.min(2.4 + Math.sqrt(v.n) * 0.8, 6.5);
+          const r = dotRadius(v.n);
           const color = v.mode === "flight" ? COLORS.flightA : COLORS.train;
           return (
             <g key={`${v.mode}-${v.city}-${v.p[0]}`}>
@@ -423,20 +468,21 @@ const TravelPoster = forwardRef(function TravelPoster(
       </g>
 
       <g>
-        {topCities.map((v) => (
+        {cityLabels.map((l) => (
           <text
-            key={v.city}
-            x={Math.min(Math.max(v.p[0], pad + 50), f.w - pad - 50)}
-            y={v.p[1] - 16}
+            key={l.text}
+            x={l.x}
+            y={l.y}
             textAnchor="middle"
-            fill={COLORS.text}
-            fontSize={20}
-            fontWeight={600}
+            fill={l.major ? COLORS.text : COLORS.label}
+            fontSize={l.size}
+            fontWeight={l.major ? 600 : 500}
             stroke={COLORS.bg}
-            strokeWidth={5}
+            strokeWidth={l.major ? 5 : 4}
+            strokeOpacity={0.6}
             paintOrder="stroke"
           >
-            {v.city}
+            {l.text}
           </text>
         ))}
       </g>
@@ -456,7 +502,7 @@ const TravelPoster = forwardRef(function TravelPoster(
           <text
             x={pad}
             y={pad + 150}
-            fill={COLORS.text}
+            fill="url(#tp-metal)"
             fontSize={140}
             fontWeight={800}
             letterSpacing={-5}
@@ -473,20 +519,35 @@ const TravelPoster = forwardRef(function TravelPoster(
             {subtitle}
           </text>
 
-          <Stat x={pad} y={1020} size={110} {...hero} />
+          <Stat x={pad} y={966} size={104} {...hero} />
+          <FlagGrid
+            codes={s.countries}
+            x={f.w - pad}
+            y={892}
+            w={42}
+            gap={10}
+            max={7}
+            alignRight
+          />
           {row.map((st, i) => (
-            <Stat key={i} x={pad + i * 320} y={1170} size={72} {...st} />
+            <Stat key={i} x={pad + i * 246} y={1096} size={62} {...st} />
           ))}
 
           <line
             x1={pad}
             x2={f.w - pad}
-            y1={1245}
-            y2={1245}
+            y1={1158}
+            y2={1158}
             stroke={COLORS.faint}
           />
-          {facts.slice(0, 2).map((fact, i) => (
-            <Fact key={i} x={pad + i * 480} y={1280} width={30} {...fact} />
+          {facts.slice(0, 4).map((fact, i) => (
+            <Fact
+              key={fact.label}
+              x={pad + (i % 2) * 492}
+              y={1194 + Math.floor(i / 2) * 64}
+              size={24}
+              {...fact}
+            />
           ))}
         </>
       ) : (
@@ -504,7 +565,7 @@ const TravelPoster = forwardRef(function TravelPoster(
           <text
             x={pad}
             y={pad + 110}
-            fill={COLORS.text}
+            fill="url(#tp-metal)"
             fontSize={96}
             fontWeight={800}
             letterSpacing={-3}
@@ -520,25 +581,39 @@ const TravelPoster = forwardRef(function TravelPoster(
           >
             {subtitle}
           </text>
-          <Stat x={pad} y={318} size={66} {...hero} />
+          <Stat x={pad} y={288} size={60} {...hero} />
           {row.map((st, i) => (
-            <Stat key={i} x={pad + i * 120} y={445} size={46} {...st} />
+            <Stat key={i} x={pad + i * 96} y={384} size={38} {...st} />
           ))}
-          {facts.slice(0, 1).map((fact, i) => (
-            <Fact key={i} x={pad} y={540} width={30} {...fact} />
+          <FlagGrid
+            codes={s.countries}
+            x={pad}
+            y={436}
+            w={27}
+            gap={7}
+            max={11}
+          />
+          {facts.slice(0, 2).map((fact, i) => (
+            <Fact
+              key={fact.label}
+              x={pad}
+              y={506 + i * 48}
+              size={18}
+              {...fact}
+            />
           ))}
         </>
       )}
 
       <g>
         <circle
-          cx={f.w - pad - (portrait ? 330 : 280)}
+          cx={f.w - pad - (portrait ? 350 : 292)}
           cy={pad + (portrait ? 11 : 7)}
           r={6}
           fill={COLORS.flightA}
         />
         <text
-          x={f.w - pad - (portrait ? 316 : 268)}
+          x={f.w - pad - (portrait ? 336 : 280)}
           y={pad + (portrait ? 18 : 12)}
           fill={COLORS.muted}
           fontSize={portrait ? 20 : 15}
@@ -547,13 +622,13 @@ const TravelPoster = forwardRef(function TravelPoster(
           Flights
         </text>
         <circle
-          cx={f.w - pad - (portrait ? 222 : 196)}
+          cx={f.w - pad - (portrait ? 242 : 208)}
           cy={pad + (portrait ? 11 : 7)}
           r={6}
           fill={COLORS.train}
         />
         <text
-          x={f.w - pad - (portrait ? 208 : 184)}
+          x={f.w - pad - (portrait ? 228 : 196)}
           y={pad + (portrait ? 18 : 12)}
           fill={COLORS.muted}
           fontSize={portrait ? 20 : 15}
